@@ -1,0 +1,1944 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>국어사전 탐험대 - 2~4인 대결 및 초성별·난이도별 사전 차례 맞추기</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: 주아체(제목/포인트) 및 맑고 둥근 느낌의 Noto Sans KR -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        'jua': ['"Jua"', 'sans-serif'],
+                        'sans': ['"Noto Sans KR"', 'sans-serif'],
+                    },
+                    animation: {
+                        'bounce-short': 'bounce 0.6s ease-in-out 2',
+                        'wiggle': 'wiggle 0.4s ease-in-out',
+                        'pop-in': 'popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
+                    },
+                    keyframes: {
+                        wiggle: {
+                            '0%, 100%': { transform: 'rotate(-2deg)' },
+                            '50%': { transform: 'rotate(2deg)' },
+                        },
+                        popIn: {
+                            '0%': { opacity: '0', transform: 'scale(0.8)' },
+                            '100%': { opacity: '1', transform: 'scale(1)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FFFDF7;
+            background-image: radial-gradient(#FDE68A 1.5px, transparent 1.5px);
+            background-size: 28px 28px;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .card-shadow {
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.12);
+        }
+        .card-shadow:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.12);
+        }
+        .slot-dashed {
+            background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='16' ry='16' stroke='%2394A3B8' stroke-width='2.5' stroke-dasharray='8%2c 8' stroke-dashoffset='0' stroke-linecap='round'/%3e%3c/svg%3e");
+        }
+        /* ===================== [수정] 화면 맞춤 레이아웃 ===================== */
+        html, body { height: 100%; }
+        body {
+            height: 100dvh;
+            min-height: 100dvh;
+            overflow: hidden;
+        }
+
+        /* 상단 헤더 카드: 설정 패널의 기준점 */
+        .header-card { position: relative; }
+
+        /* 좁은 화면에서는 버튼을 아이콘만 표시해 헤더를 한 줄로 유지 */
+        @media (max-width: 1120px) {
+            .header-card .nav-label { display: none; }
+        }
+        @media (max-width: 1023px) {
+            .header-card .header-subtitle { display: none; }
+        }
+        @media (max-width: 900px) {
+            .header-card .player-btn { padding-left: 0.3rem; padding-right: 0.3rem; }
+        }
+        @media (max-height: 700px) {
+            .app-footer { display: none; }
+        }
+
+        /* 설정 패널: 게임 보드를 밀지 않는 오버레이 패널 */
+        #header-settings-area.settings-panel {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: calc(100% + 6px);
+            z-index: 50;
+            max-height: calc(100dvh - 132px);
+            overflow-y: auto;
+            background: rgba(255, 253, 247, 0.99);
+            border: 2px solid #FCD34D;
+            border-radius: 1rem;
+            padding: 0.5rem 0.7rem 0.7rem;
+            box-shadow: 0 22px 50px -16px rgba(146, 96, 0, 0.45);
+        }
+        body.settings-open .header-card { box-shadow: 0 0 0 2px #FBBF24, 0 12px 30px -14px rgba(146, 96, 0, 0.45); }
+
+        /* 카드 높이를 화면 높이에 맞춰 자동 축소 → 스크롤 없이 전체 표시 */
+        .gf-card { height: clamp(3rem, 8.5vh, 5rem); }
+        .gf-word { font-size: clamp(1rem, 2.6vh, 1.6rem); }
+
+        .bf-card { height: clamp(2rem, 7.2vh, 4.2rem); }
+        .bf-word { font-size: clamp(0.8rem, 2vh, 1.25rem); }
+
+        /* 2~4인 대결 그리드: 인원 수에 맞춰 화면을 꽉 채움 */
+        .battle-grid {
+            display: grid;
+            gap: clamp(6px, 1.1vh, 12px);
+            grid-auto-rows: minmax(0, 1fr);
+            grid-template-columns: minmax(0, 1fr);
+        }
+        @media (min-width: 640px) {
+            .battle-grid[data-players="2"],
+            .battle-grid[data-players="3"],
+            .battle-grid[data-players="4"] {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        @media (min-width: 1100px) {
+            .battle-grid[data-players="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        }
+        @media (min-width: 1200px) {
+            .battle-grid[data-players="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        }
+        @media (max-width: 900px) {
+            #battle-quiz-container .battle-banner-note { display: none; }
+        }
+
+        /* 결과 화면: 짧은 화면(720p·노트북)에서도 잘리지 않게 압축 */
+        @media (max-height: 760px) {
+            .result-emoji { display: none; }
+            #result-title { font-size: clamp(1.1rem, 3.6vh, 1.75rem); }
+            #result-subtitle { font-size: 0.72rem; }
+            .result-podium-card { padding: 0.35rem 0.3rem; }
+            .result-record-words { display: none; }
+            .result-record-card { padding: 0.3rem 0.35rem; }
+            .result-actions button { padding-top: 0.45rem; padding-bottom: 0.45rem; font-size: 0.9rem; }
+        }
+    </style>
+</head>
+<body class="h-[100dvh] overflow-hidden flex flex-col items-center justify-between text-slate-800 font-sans">
+
+    <!-- 설정 패널 뒤 배경 (클릭하면 닫힘) -->
+    <div id="settings-backdrop" onclick="setSettingsOpen(false)" class="hidden fixed inset-0 z-20 bg-slate-900/40 backdrop-blur-[1px]"></div>
+
+    <!-- 상단 헤더 및 진행 바 영역 (컴팩트 & 설정 접기/펼치기 지원) -->
+    <header class="w-full max-w-6xl px-2 sm:px-4 pt-1.5 pb-1 shrink-0 relative z-30">
+        <div class="header-card bg-white/95 backdrop-blur rounded-2xl p-2 sm:p-3 shadow-sm border-2 border-amber-200">
+            <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
+                <!-- 타이틀 -->
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl sm:text-3xl">📖</span>
+                    <div>
+                        <h1 id="app-title" class="font-jua text-base sm:text-xl lg:text-2xl text-amber-600 tracking-wide leading-none">국어사전 탐험대</h1>
+                        <p class="header-subtitle hidden sm:block text-[11px] text-slate-500 font-medium mt-0.5">3학년 국어 · 1인 연습 &amp; 2~4인 실시간 대결</p>
+                    </div>
+                </div>
+
+                <!-- 우측 컨트롤: 첫화면 & 모드 상태 & 설정 접기 & 효과음 & 교사용 정답 & 힌트표 -->
+                <div class="flex flex-wrap items-center gap-1 sm:gap-1.5">
+                    <button onclick="goToHomeScreen()" title="초기 설정 및 1라운드로 돌아가기"
+                        class="flex items-center gap-1 bg-amber-50 hover:bg-amber-100 text-amber-800 font-jua text-xs px-2.5 py-1 rounded-xl border border-amber-300 transition cursor-pointer">
+                        <span>🏠</span>
+                        <span class="nav-label">첫화면</span>
+                    </button>
+
+                    <!-- 인원 모드 선택 (1인 연습 / 2~4인 대결) -->
+                    <div class="flex items-center gap-0.5 bg-rose-50/90 px-1.5 py-0.5 rounded-xl border border-rose-200">
+                        <button onclick="setPlayerCount(1)" id="player-btn-1"
+                            class="player-btn font-jua text-xs px-2 py-0.5 rounded-lg border transition cursor-pointer">
+                            👤 1인
+                        </button>
+                        <button onclick="setPlayerCount(2)" id="player-btn-2"
+                            class="player-btn font-jua text-xs px-2 py-0.5 rounded-lg border transition cursor-pointer">
+                            👥 2인
+                        </button>
+                        <button onclick="setPlayerCount(3)" id="player-btn-3"
+                            class="player-btn font-jua text-xs px-2 py-0.5 rounded-lg border transition cursor-pointer">
+                            👥 3인
+                        </button>
+                        <button onclick="setPlayerCount(4)" id="player-btn-4"
+                            class="player-btn font-jua text-xs px-2 py-0.5 rounded-lg border transition cursor-pointer">
+                            👥 4인
+                        </button>
+                    </div>
+
+                    <button onclick="toggleHeaderSettings()" title="문제 수·난이도·초성 설정 접기/펼치기"
+                        class="flex items-center gap-1 bg-amber-100 hover:bg-amber-200 text-amber-900 font-jua text-xs px-2.5 py-1 rounded-xl border border-amber-300 transition cursor-pointer">
+                        <span>⚙️</span>
+                        <span id="settings-toggle-text" class="nav-label">설정</span>
+                    </button>
+
+                    <button onclick="toggleSound()" title="효과음 켜기/끄기"
+                        class="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-jua text-xs px-2 py-1 rounded-xl border border-slate-200 transition cursor-pointer">
+                        <span id="sound-icon">🔊</span>
+                    </button>
+
+                    <button onclick="toggleTeacherAnswer()" title="교사용 정답 미리보기"
+                        class="flex items-center gap-1 bg-purple-100 hover:bg-purple-200 text-purple-800 font-jua text-xs px-2.5 py-1 rounded-xl border border-purple-300 transition cursor-pointer">
+                        <span>🔑</span>
+                        <span class="nav-label">정답 보기</span>
+                    </button>
+
+                    <button onclick="toggleHintTable()" title="가나다라 순서표 보기"
+                        class="flex items-center gap-1 bg-sky-100 hover:bg-sky-200 text-sky-800 font-jua text-xs px-2.5 py-1 rounded-xl border border-sky-300 transition cursor-pointer">
+                        <span>💡</span>
+                        <span class="nav-label">힌트표</span>
+                    </button>
+
+                    <div id="solo-star-badge" class="flex items-center gap-1 bg-amber-100 px-2.5 py-0.5 rounded-xl border border-amber-300">
+                        <span class="text-sm">⭐</span>
+                        <span id="star-count" class="font-jua text-sm sm:text-base text-amber-700">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 접기 가능한 세부 설정 바 (문제 수 + 난이도 + 패널티 + 초성) -->
+            <div id="header-settings-area" class="settings-panel hidden space-y-1">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                    <!-- 문제 수 선택 -->
+                    <div class="flex flex-wrap items-center gap-1">
+                        <span class="font-jua text-xs text-slate-700">🔢 문제 수:</span>
+                        <button onclick="setQuestionLimit(3)" id="limit-btn-3"
+                            class="limit-btn font-jua text-xs px-2 py-0.5 rounded-lg border transition cursor-pointer">
+                            3문제
+                        </button>
+                        <button onclick="setQuestionLimit(5)" id="limit-btn-5"
+                            class="limit-btn font-jua text-xs px-2 py-0.5 rounded-lg border transition cursor-pointer">
+                            5문제
+                        </button>
+                        <button onclick="setQuestionLimit(10)" id="limit-btn-10"
+                            class="limit-btn font-jua text-xs px-2 py-0.5 rounded-lg border transition cursor-pointer">
+                            10문제
+                        </button>
+                        <button onclick="setQuestionLimit(0)" id="limit-btn-0"
+                            class="limit-btn font-jua text-xs px-2 py-0.5 rounded-lg border transition cursor-pointer">
+                            전체
+                        </button>
+                    </div>
+
+                    <!-- 난이도 선택 -->
+                    <div class="flex flex-wrap items-center gap-1">
+                        <span class="font-jua text-xs text-slate-700">🎯 난이도:</span>
+                        <button onclick="setDifficulty('all')" id="diff-all"
+                            class="diff-btn font-jua text-xs px-2 py-0.5 rounded-lg border transition cursor-pointer">
+                            🌈 전체
+                        </button>
+                        <button onclick="setDifficulty('easy')" id="diff-easy"
+                            class="diff-btn font-jua text-xs px-2 py-0.5 rounded-lg border transition cursor-pointer">
+                            🌱 쉬움
+                        </button>
+                        <button onclick="setDifficulty('medium')" id="diff-medium"
+                            class="diff-btn font-jua text-xs px-2 py-0.5 rounded-lg border transition cursor-pointer">
+                            🌿 보통
+                        </button>
+                        <button onclick="setDifficulty('hard')" id="diff-hard"
+                            class="diff-btn font-jua text-xs px-2 py-0.5 rounded-lg border transition cursor-pointer">
+                            🔥 어려움
+                        </button>
+                    </div>
+
+                </div>
+
+                <!-- 오답 패널티 (2~4인 대결 모드에서 적용) -->
+                <div id="penalty-setting-row" class="flex flex-wrap items-center gap-1 pt-1 border-t border-amber-200/60">
+                    <span class="font-jua text-xs text-rose-700">🚨 오답 패널티 <span class="text-[10px] font-bold text-rose-400">(2~4인)</span>:</span>
+                    <button onclick="setPenaltyMode('none')" id="penalty-none"
+                        class="penalty-btn font-jua text-xs px-2 py-0.5 rounded-lg border transition cursor-pointer">
+                        😊 없음
+                    </button>
+                    <button onclick="setPenaltyMode('freeze')" id="penalty-freeze"
+                        class="penalty-btn font-jua text-xs px-2 py-0.5 rounded-lg border transition cursor-pointer">
+                        🧊 3초얼음
+                    </button>
+                    <button onclick="setPenaltyMode('deduct')" id="penalty-deduct"
+                        class="penalty-btn font-jua text-xs px-2 py-0.5 rounded-lg border transition cursor-pointer">
+                        📉 -1점
+                    </button>
+                    <button onclick="setPenaltyMode('both')" id="penalty-both"
+                        class="penalty-btn font-jua text-xs px-2 py-0.5 rounded-lg border transition cursor-pointer">
+                        🧊📉 얼음+감점
+                    </button>
+                    <span id="penalty-desc-badge" class="text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md"></span>
+                </div>
+
+                <!-- 3줄: 초성 선택 (전체 + ㄱ~ㅎ 14개) -->
+                <div class="flex flex-wrap items-center justify-between gap-1 pt-1 border-t border-amber-200/60">
+                    <div class="flex flex-wrap items-center gap-0.5 sm:gap-1">
+                        <span class="font-jua text-xs text-slate-700 mr-0.5">🔤 초성:</span>
+                        <div id="consonant-selector" class="flex flex-wrap gap-0.5 sm:gap-1"></div>
+                    </div>
+                    <span id="pool-info-badge" class="text-[11px] font-bold text-amber-800 bg-amber-200/70 px-2 py-0.5 rounded-md">
+                        선택됨: 전체 초성 · 10문제
+                    </span>
+                </div>
+
+                <!-- 게임 시작: 설정 패널을 닫고 보드를 화면 가득 표시 -->
+                <div class="flex items-center justify-between gap-2 pt-1.5 mt-0.5 border-t border-amber-200/70">
+                    <span class="text-[11px] font-bold text-slate-500">설정은 바꾸는 즉시 적용돼요</span>
+                    <button id="start-game-btn" onclick="startGame()"
+                        class="font-jua text-sm sm:text-base px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white shadow-sm transition cursor-pointer">
+                        ▶ <span id="start-game-label">연습 시작</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 진행률 바 -->
+            <div class="w-full mt-1">
+                <div class="flex justify-between text-[11px] sm:text-xs font-bold text-slate-600 mb-0.5 px-0.5">
+                    <span id="level-badge" class="text-emerald-600">전체 초성 무작위 도전</span>
+                    <span id="progress-text">1 / 10 라운드</span>
+                </div>
+                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+                    <div id="progress-bar" class="h-full bg-gradient-to-r from-amber-400 to-orange-400 rounded-full transition-all duration-500" style="width: 10%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 교사용 미리 정답 보기 패널 (오버레이 팝업 형태) -->
+        <div id="teacher-answer-panel" class="hidden absolute left-2 right-2 sm:left-4 sm:right-4 top-full mt-1 bg-purple-50/98 backdrop-blur border-2 border-purple-300 rounded-2xl p-3 sm:p-4 shadow-xl animate-pop-in z-40">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <h2 class="font-jua text-base sm:text-lg text-purple-900 flex items-center gap-1.5">
+                    <span>🔑</span> 교사용 정답 미리보기 (현재 라운드)
+                </h2>
+                <div class="flex items-center gap-2">
+                    <button id="teacher-autofill-btn" onclick="autoFillCorrectAnswer()" 
+                        class="bg-purple-600 hover:bg-purple-700 active:bg-purple-800 text-white font-jua text-xs px-3 py-1 rounded-xl shadow-xs transition cursor-pointer flex items-center gap-1">
+                        <span>✨</span> 정답 자동 채우기
+                    </button>
+                    <button onclick="toggleTeacherAnswer()" 
+                        class="text-purple-700 hover:text-purple-900 font-bold text-xs bg-purple-200/80 px-2.5 py-1 rounded-xl cursor-pointer">
+                        숨기기 ✕
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl p-2.5 sm:p-3 border border-purple-200 space-y-1.5">
+                <div id="teacher-answer-order" class="flex flex-wrap items-center gap-1.5 font-jua text-base sm:text-lg text-purple-800"></div>
+                <p id="teacher-answer-desc" class="text-xs text-slate-600 leading-relaxed border-t border-purple-100 pt-1.5"></p>
+            </div>
+        </div>
+
+        <!-- 접이식 가나다라 힌트표 (오버레이 팝업 형태) -->
+        <div id="hint-table-panel" class="hidden absolute left-2 right-2 sm:left-4 sm:right-4 top-full mt-1 bg-sky-50/98 backdrop-blur border-2 border-sky-300 rounded-2xl p-3 sm:p-4 shadow-xl animate-pop-in z-40">
+            <div class="flex items-center justify-between mb-2">
+                <h2 class="font-jua text-base sm:text-lg text-sky-800 flex items-center gap-1.5">
+                    <span>🔍</span> 국어사전에 나오는 자음과 모음 차례
+                </h2>
+                <button onclick="toggleHintTable()" class="text-sky-600 hover:text-sky-800 font-bold text-xs bg-sky-200/70 px-2.5 py-1 rounded-xl cursor-pointer">
+                    닫기 ✕
+                </button>
+            </div>
+            
+            <div class="space-y-2 text-xs sm:text-sm">
+                <div class="bg-white rounded-xl p-2.5 border border-sky-200">
+                    <span class="inline-block bg-sky-500 text-white font-jua text-xs px-2 py-0.5 rounded-md mb-1.5">자음(첫소리 · 받침) 순서</span>
+                    <div class="flex flex-wrap gap-1 font-bold text-slate-700 text-sm">
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㄱ</span>
+                        <span class="px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded-md">ㄲ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㄴ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㄷ</span>
+                        <span class="px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded-md">ㄸ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㄹ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㅁ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㅂ</span>
+                        <span class="px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded-md">ㅃ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㅅ</span>
+                        <span class="px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded-md">ㅆ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㅇ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㅈ</span>
+                        <span class="px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded-md">ㅉ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㅊ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㅋ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㅌ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㅍ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㅎ</span>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl p-2.5 border border-sky-200">
+                    <span class="inline-block bg-emerald-500 text-white font-jua text-xs px-2 py-0.5 rounded-md mb-1.5">모음(가운뎃소리) 순서 — 복합 모음 위치에 주의!</span>
+                    <div class="flex flex-wrap gap-1 font-bold text-slate-700 text-sm">
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㅏ</span>
+                        <span class="px-1.5 py-0.5 bg-rose-100 text-rose-800 rounded-md">ㅐ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㅑ</span>
+                        <span class="px-1.5 py-0.5 bg-rose-100 text-rose-800 rounded-md">ㅒ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㅓ</span>
+                        <span class="px-1.5 py-0.5 bg-rose-100 text-rose-800 rounded-md">ㅔ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㅕ</span>
+                        <span class="px-1.5 py-0.5 bg-rose-100 text-rose-800 rounded-md">ㅖ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㅗ</span>
+                        <span class="px-1.5 py-0.5 bg-rose-100 text-rose-800 rounded-md">ㅘ</span>
+                        <span class="px-1.5 py-0.5 bg-rose-100 text-rose-800 rounded-md">ㅙ</span>
+                        <span class="px-1.5 py-0.5 bg-rose-100 text-rose-800 rounded-md">ㅚ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㅛ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㅜ</span>
+                        <span class="px-1.5 py-0.5 bg-rose-100 text-rose-800 rounded-md">ㅝ</span>
+                        <span class="px-1.5 py-0.5 bg-rose-100 text-rose-800 rounded-md">ㅞ</span>
+                        <span class="px-1.5 py-0.5 bg-rose-100 text-rose-800 rounded-md">ㅟ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㅠ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㅡ</span>
+                        <span class="px-1.5 py-0.5 bg-rose-100 text-rose-800 rounded-md">ㅢ</span>
+                        <span class="px-1.5 py-0.5 bg-slate-100 rounded-md">ㅣ</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- A. 1인 연습 모드 컨테이너 (스크롤 없이 한 화면 맞춤형) -->
+    <!-- ===================================================================== -->
+    <main id="solo-quiz-container" class="w-full max-w-5xl px-2 sm:px-4 py-1 flex-1 min-h-0 flex flex-col justify-center">
+        <div class="w-full max-h-full bg-white/95 backdrop-blur rounded-2xl sm:rounded-3xl p-2.5 sm:p-4 shadow-md border-2 border-amber-200 flex flex-col gap-3 sm:gap-5 overflow-hidden">
+            <!-- 문제 질문 카드 -->
+            <div class="text-center space-y-1">
+                <div class="flex items-center justify-center gap-1.5 flex-wrap">
+                    <span id="question-step-pill" class="inline-block bg-amber-100 text-amber-800 font-jua text-xs sm:text-sm px-3 py-0.5 rounded-full border border-amber-300">
+                        문제 1
+                    </span>
+                    <span id="question-diff-pill" class="inline-block bg-rose-100 text-rose-800 font-jua text-xs sm:text-sm px-3 py-0.5 rounded-full border border-rose-300">
+                        🔥 어려움
+                    </span>
+                </div>
+                <h2 id="question-title" class="font-jua text-lg sm:text-2xl text-slate-800 leading-snug">
+                    국어사전에 가장 먼저 나오는 낱말부터 차례대로 놓아 보세요!
+                </h2>
+                <p class="text-[11px] sm:text-xs text-slate-500">
+                    아래 낱말 카드를 터치(클릭)하거나 드래그해서 위 빈칸에 순서대로 채워 넣으세요.
+                </p>
+            </div>
+
+            <!-- 정답 배치 슬롯 -->
+            <div class="bg-amber-50/70 rounded-2xl p-2 sm:p-3 border-2 border-amber-200/80">
+                <div class="flex items-center justify-between mb-2 px-1">
+                    <span class="font-jua text-sm sm:text-base text-amber-800 flex items-center gap-1">
+                        <span>📚</span> 사전에 나오는 차례 (먼저 나오는 쪽이 1번!)
+                    </span>
+                    <button id="reset-slots-btn" onclick="resetCurrentSlots()"
+                        class="text-xs font-bold text-slate-600 hover:text-rose-600 bg-white hover:bg-rose-50 px-2.5 py-1 rounded-lg border border-slate-200 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                        🔄 다시 놓기
+                    </button>
+                </div>
+
+                <div id="answer-slots" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2.5"></div>
+            </div>
+
+            <!-- 선택할 단어 카드 풀 -->
+            <div class="space-y-1.5">
+                <p class="font-jua text-xs sm:text-sm text-slate-600 px-1 flex items-center gap-1">
+                    <span>👇</span> 아래 낱말 카드를 눌러 차례대로 올려 보세요
+                </p>
+                <div id="word-pool" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2.5"></div>
+            </div>
+
+            <!-- 피드백 알림 상자 -->
+            <div id="feedback-box" class="hidden rounded-xl p-2.5 sm:p-3 border-2 transition-all">
+                <div class="flex items-start gap-2.5">
+                    <span id="feedback-icon" class="text-2xl sm:text-3xl shrink-0">🎉</span>
+                    <div class="space-y-0.5">
+                        <h3 id="feedback-title" class="font-jua text-base sm:text-lg">정답이에요!</h3>
+                        <p id="feedback-desc" class="text-xs sm:text-sm leading-snug"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 하단 액션 버튼 -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
+                <button id="prev-btn" onclick="prevQuestion()" disabled
+                    class="order-2 sm:order-1 flex-1 sm:flex-initial font-jua text-sm sm:text-base py-2 px-4 rounded-xl transition-all bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+                    ⏮️ 이전
+                </button>
+
+                <div class="order-1 sm:order-2 w-full sm:w-auto flex justify-center">
+                    <button id="check-btn" onclick="checkAnswer()" disabled
+                        class="w-full sm:w-auto min-w-[200px] font-jua text-lg sm:text-xl py-2.5 px-6 rounded-xl transition-all shadow-sm disabled:opacity-40 disabled:cursor-not-allowed bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white cursor-pointer">
+                        ✨ 정답 확인하기
+                    </button>
+
+                    <button id="next-btn" onclick="nextQuestion()"
+                        class="hidden w-full sm:w-auto min-w-[200px] font-jua text-lg sm:text-xl py-2.5 px-6 rounded-xl transition-all shadow-sm bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white cursor-pointer animate-bounce-short">
+                        다음 문제로 이동 ➡️
+                    </button>
+                </div>
+
+                <button id="skip-btn" onclick="skipQuestion()"
+                    class="order-3 flex-1 sm:flex-initial font-jua text-sm sm:text-base py-2 px-4 rounded-xl transition-all bg-slate-100 hover:bg-amber-100 hover:text-amber-800 text-slate-600 cursor-pointer">
+                    ⏭️ 건너뛰기
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- B. 2~4인 실시간 대결 모드 컨테이너 (스크롤 없이 한 화면 맞춤형) -->
+    <!-- ===================================================================== -->
+    <main id="battle-quiz-container" class="hidden w-full max-w-[1500px] px-2 sm:px-3 py-1 flex-1 min-h-0 flex flex-col justify-between gap-1.5">
+        <!-- 공통 문제 배너 (1줄 통합) -->
+        <div class="bg-white/95 backdrop-blur rounded-2xl px-3 py-1.5 shadow-sm border-2 border-amber-200 flex flex-wrap items-center justify-between gap-1.5 shrink-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+                <span id="battle-step-pill" class="inline-block bg-amber-100 text-amber-800 font-jua text-xs px-2.5 py-0.5 rounded-full border border-amber-300">
+                    라운드 1
+                </span>
+                <span id="battle-diff-pill" class="inline-block bg-rose-100 text-rose-800 font-jua text-xs px-2.5 py-0.5 rounded-full border border-rose-300">
+                    🔥 어려움
+                </span>
+                <h2 id="battle-question-title" class="font-jua text-sm sm:text-lg text-slate-800 leading-tight">
+                    국어사전에 가장 먼저 나오는 낱말부터 차례대로 놓아 보세요!
+                </h2>
+            </div>
+            <span class="battle-banner-note inline-block bg-purple-100 text-purple-800 font-jua text-[11px] sm:text-xs px-2.5 py-0.5 rounded-full border border-purple-300">
+                ⚡ 1등 +3점 · 2등 +2점 · 3등 +1점
+            </span>
+        </div>
+
+        <!-- 2~4인 분할 대결 보드 그리드 -->
+        <div id="battle-players-grid" class="battle-grid flex-1 min-h-0" data-players="2">
+            <!-- 자바스크립트로 2, 3, 4인 플레이어 패널 생성 -->
+        </div>
+
+        <!-- 대결 라운드 해설 상자 (라운드 종료 시 컴팩트 표시) -->
+        <div id="battle-round-explanation" class="hidden bg-emerald-50 border-2 border-emerald-300 text-emerald-900 rounded-xl px-3 py-1.5 shadow-xs animate-pop-in shrink-0">
+            <div class="flex items-center gap-2">
+                <span class="text-lg sm:text-xl shrink-0">📖</span>
+                <p id="battle-explanation-text" class="text-xs leading-snug"></p>
+            </div>
+        </div>
+
+        <!-- 대결 하단 진행 컨트롤 바 -->
+        <div class="bg-white/95 backdrop-blur rounded-xl px-3 py-1.5 shadow-sm border border-amber-200 flex items-center justify-between gap-2 shrink-0">
+            <button id="battle-prev-btn" onclick="prevQuestion()" disabled
+                class="font-jua text-xs sm:text-sm py-1.5 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+                ⏮️ 이전 라운드
+            </button>
+
+            <button id="battle-next-btn" onclick="nextQuestion()"
+                class="font-jua text-sm sm:text-base py-1.5 px-5 rounded-lg shadow-xs bg-amber-500 hover:bg-amber-600 text-white cursor-pointer transition">
+                다음 라운드로 이동 ➡️
+            </button>
+
+            <button id="battle-skip-btn" onclick="skipQuestion()"
+                class="font-jua text-xs sm:text-sm py-1.5 px-3 rounded-lg bg-slate-100 hover:bg-amber-100 hover:text-amber-800 text-slate-600 cursor-pointer">
+                ⏭️ 라운드 건너뛰기
+            </button>
+        </div>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- C. 최종 결과 및 시상식 화면 (1인 수료증 & 2~4인 대결 시상대 공용) -->
+    <!-- ===================================================================== -->
+    <section id="result-screen" class="hidden w-full max-w-5xl px-2 sm:px-4 py-1 flex-1 min-h-0 flex flex-col">
+        <div class="w-full h-full min-h-0 overflow-hidden bg-white rounded-3xl p-3 sm:p-5 shadow-xl border-4 border-amber-300 text-center relative animate-pop-in flex flex-col justify-center gap-1 sm:gap-2">
+            <div id="result-top-badge" class="self-center inline-block bg-amber-100 text-amber-800 font-jua text-sm sm:text-base px-4 py-1 rounded-full border border-amber-300 mb-0">
+                🏆 국어사전 익히기 완전 정복 🏆
+            </div>
+
+            <div class="result-emoji text-3xl sm:text-4xl">🎓</div>
+            <h2 id="result-title" class="font-jua text-2xl sm:text-3xl text-slate-800 mb-1">국어사전 탐험대 수료증</h2>
+            <p id="result-subtitle" class="text-xs sm:text-base text-slate-600 mb-0">
+                국어사전에 낱말이 실리는 차례를 멋지게 익혔습니다!
+            </p>
+
+            <!-- [1인 모드 전용] 획득 점수 카드 -->
+            <div id="solo-result-card" class="bg-amber-50 rounded-2xl p-3 sm:p-4 border-2 border-amber-200 max-w-lg mx-auto mb-0">
+                <p class="text-xs sm:text-sm font-bold text-amber-800 mb-1">내가 모은 반짝반짝 별</p>
+                <div class="flex items-center justify-center gap-2">
+                    <span class="text-3xl sm:text-4xl">⭐</span>
+                    <span id="final-stars" class="font-jua text-3xl sm:text-4xl text-amber-600">10</span>
+                    <span id="final-total" class="font-jua text-xl text-slate-500">/ 10 개</span>
+                </div>
+                <p id="final-comment" class="text-xs sm:text-sm font-bold text-emerald-700 mt-2"></p>
+            </div>
+
+            <!-- [2~4인 대결 모드 전용] 최종 순위 시상대 -->
+            <div id="battle-podium-container" class="hidden max-w-3xl mx-auto mb-0">
+                <div id="battle-podium-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3"></div>
+            </div>
+
+            <!-- 라운드별 학습 기록 -->
+            <div class="max-w-3xl mx-auto mb-0 text-left bg-slate-50 rounded-2xl p-2.5 border border-slate-200 result-record">
+                <p class="font-jua text-xs sm:text-sm text-slate-700 mb-1 flex items-center gap-1.5">
+                    <span>📋</span> 라운드별 학습 기록
+                </p>
+                <div id="result-summary-grid" class="grid grid-cols-5 gap-1"></div>
+            </div>
+
+            <div class="result-actions flex flex-wrap justify-center gap-2.5">
+                <button onclick="restartQuiz()"
+                    class="font-jua text-base sm:text-lg bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white py-2.5 px-6 rounded-2xl shadow-md transition-all cursor-pointer">
+                    🔄 같은 설정으로 다시 하기
+                </button>
+                <button onclick="selectNextConsonant()"
+                    class="font-jua text-base sm:text-lg bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white py-2.5 px-6 rounded-2xl shadow-md transition-all cursor-pointer">
+                    ➡️ 다음 초성 도전하기
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- 하단 푸터 (컴팩트) -->
+    <footer class="app-footer w-full text-center py-1 text-[11px] text-slate-400 shrink-0">
+        초등학교 3학년 국어 수업 활동 자료 · 1인 연습 & 2~4인 실시간 대결 · ㄱ~ㅎ 총 140문제
+    </footer>
+
+    <!-- 자바스크립트 로직 -->
+    <script>
+        const CONSONANTS = ['ㄱ', 'ㄴ', 'ㄷ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅅ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+
+        const cardColors = [
+            'bg-rose-50 border-rose-300 text-rose-900 hover:bg-rose-100',
+            'bg-sky-50 border-sky-300 text-sky-900 hover:bg-sky-100',
+            'bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100',
+            'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100'
+        ];
+
+        const diffMeta = {
+            easy: { label: '🌱 쉬움', badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+            medium: { label: '🌿 보통', badgeClass: 'bg-sky-100 text-sky-800 border-sky-300' },
+            hard: { label: '🔥 어려움', badgeClass: 'bg-rose-100 text-rose-800 border-rose-300' }
+        };
+
+        // 초성별 14개 × 각 10문제 = 총 140문제 데이터
+        const RAW_BANK = {
+            'ㄱ': [
+                { diff: 'easy', words: ['가방', '거울', '고래', '구름'] },
+                { diff: 'easy', words: ['가위', '겨울', '고구마', '기차'] },
+                { diff: 'easy', words: ['개미', '거북이', '교실', '기린'] },
+                { diff: 'medium', words: ['가구', '가수', '가을', '가족'] },
+                { diff: 'medium', words: ['갈비', '감', '값', '강'] },
+                { diff: 'medium', words: ['고등어', '고라니', '고무줄', '고양이'] },
+                { diff: 'hard', words: ['겨자', '계획', '궤도', '기차'] },
+                { diff: 'hard', words: ['과수원', '괘종시계', '괴물', '귀뚜라미'] },
+                { diff: 'hard', words: ['각시', '간장', '갈매기', '감자'] },
+                { diff: 'hard', words: ['개구리', '갯벌', '거미', '게장'] }
+            ],
+            'ㄴ': [
+                { diff: 'easy', words: ['나비', '너구리', '노래', '누나'] },
+                { diff: 'easy', words: ['나무', '넥타이', '노을', '눈사람'] },
+                { diff: 'easy', words: ['낙타', '냉장고', '농부', '느티나무'] },
+                { diff: 'medium', words: ['나라', '나물', '나무꾼', '나팔'] },
+                { diff: 'medium', words: ['날개', '남자', '낮잠', '낱말'] },
+                { diff: 'medium', words: ['노루', '노트', '녹두', '논밭'] },
+                { diff: 'hard', words: ['내일', '냄비', '냉면', '냥이'] },
+                { diff: 'hard', words: ['너비아니', '네모', '녀석', '녈'] },
+                { diff: 'hard', words: ['뇌물', '누룽지', '뉘우치다', '뉴스'] },
+                { diff: 'hard', words: ['날씨', '낡다', '남산', '납작하다'] }
+            ],
+            'ㄷ': [
+                { diff: 'easy', words: ['다리미', '더위', '도토리', '두부'] },
+                { diff: 'easy', words: ['단추', '대나무', '동물원', '뒤꿈치'] },
+                { diff: 'easy', words: ['달력', '도서관', '드럼', '디딤돌'] },
+                { diff: 'medium', words: ['다람쥐', '다리', '다섯', '다음'] },
+                { diff: 'medium', words: ['단풍', '달', '닭', '담요'] },
+                { diff: 'medium', words: ['도깨비', '도라지', '도시락', '도화지'] },
+                { diff: 'hard', words: ['대관령', '대화', '댁', '댐'] },
+                { diff: 'hard', words: ['더덕', '데굴데굴', '도화선', '돼지'] },
+                { diff: 'hard', words: ['되다', '두더지', '뒤집개', '드라마'] },
+                { diff: 'hard', words: ['달걀', '닭장', '닮다', '담장'] }
+            ],
+            'ㄹ': [
+                { diff: 'easy', words: ['라디오', '레몬', '로봇', '루비'] },
+                { diff: 'easy', words: ['라면', '렌즈', '로켓', '리본'] },
+                { diff: 'easy', words: ['라일락', '레슬링', '롤러코스터', '리코더'] },
+                { diff: 'medium', words: ['라벨', '라운드', '라이온', '라켓'] },
+                { diff: 'medium', words: ['레고', '레터', '레퍼토리', '레포트'] },
+                { diff: 'medium', words: ['로고', '로션', '로터리', '록음악'] },
+                { diff: 'hard', words: ['래퍼', '랜턴', '램프', '랭킹'] },
+                { diff: 'hard', words: ['레이더', '레이스', '레인보우', '레일'] },
+                { diff: 'hard', words: ['루머', '루트', '룰렛', '륨'] },
+                { diff: 'hard', words: ['리더', '리듬', '리스트', '리얼'] }
+            ],
+            'ㅁ': [
+                { diff: 'easy', words: ['마술', '머리', '모자', '무지개'] },
+                { diff: 'easy', words: ['마을', '메뚜기', '목걸이', '미술'] },
+                { diff: 'easy', words: ['만두', '모기', '물고기', '미끄럼틀'] },
+                { diff: 'medium', words: ['마당', '마라톤', '마음', '마지막'] },
+                { diff: 'medium', words: ['만년필', '만화', '말', '맑음'] },
+                { diff: 'medium', words: ['모래', '모습', '모양', '모임'] },
+                { diff: 'hard', words: ['매미', '맥주', '맨발', '맹수'] },
+                { diff: 'hard', words: ['메아리', '며느리', '명절', '모과'] },
+                { diff: 'hard', words: ['무궁화', '뭐', '물레방아', '뮤지컬'] },
+                { diff: 'hard', words: ['말씀', '맑다', '맛있다', '망원경'] }
+            ],
+            'ㅂ': [
+                { diff: 'easy', words: ['바나나', '버섯', '보물', '부엉이'] },
+                { diff: 'easy', words: ['바다', '벼룩', '복숭아', '비행기'] },
+                { diff: 'easy', words: ['바람', '별자리', '붕어빵', '빗자루'] },
+                { diff: 'medium', words: ['바가지', '바구니', '바늘', '바위'] },
+                { diff: 'medium', words: ['반달', '반지', '받침', '발자국'] },
+                { diff: 'medium', words: ['보라색', '보리', '보자기', '보호'] },
+                { diff: 'hard', words: ['배추', '백합', '뱀', '뱃사공'] },
+                { diff: 'hard', words: ['버들', '베개', '벼랑', '병원'] },
+                { diff: 'hard', words: ['봐', '뵈다', '부채', '뷔페'] },
+                { diff: 'hard', words: ['발가락', '밝다', '밟다', '밤하늘'] }
+            ],
+            'ㅅ': [
+                { diff: 'easy', words: ['사자', '선물', '소나무', '수박'] },
+                { diff: 'easy', words: ['사과', '세수', '소방차', '시계'] },
+                { diff: 'easy', words: ['산토끼', '셔틀콕', '수영장', '신발'] },
+                { diff: 'medium', words: ['사다리', '사람', '사랑', '사탕'] },
+                { diff: 'medium', words: ['산', '살구', '삶', '삼각형'] },
+                { diff: 'medium', words: ['소금', '소리', '소풍', '소화기'] },
+                { diff: 'hard', words: ['새우', '색연필', '샌드위치', '생일'] },
+                { diff: 'hard', words: ['서랍', '세상', '셔츠', '세계'] },
+                { diff: 'hard', words: ['쇠고기', '수건', '쉬다', '슈퍼마켓'] },
+                { diff: 'hard', words: ['살짝', '삶다', '삼촌', '상어'] }
+            ],
+            'ㅇ': [
+                { diff: 'easy', words: ['아기', '어머니', '오리', '우산'] },
+                { diff: 'easy', words: ['아버지', '여우', '오징어', '유리창'] },
+                { diff: 'easy', words: ['악어', '연필', '요리사', '이름'] },
+                { diff: 'medium', words: ['아이스크림', '아침', '아파트', '아픔'] },
+                { diff: 'medium', words: ['우유', '우주', '운동장', '울타리'] },
+                { diff: 'medium', words: ['이불', '이야기', '이웃', '이해'] },
+                { diff: 'hard', words: ['애벌레', '액자', '앵무새', '야구'] },
+                { diff: 'hard', words: ['예절', '왕관', '왜가리', '외투'] },
+                { diff: 'hard', words: ['원숭이', '웨이터', '위성', '의자'] },
+                { diff: 'hard', words: ['안경', '앉다', '않다', '알밤'] }
+            ],
+            'ㅈ': [
+                { diff: 'easy', words: ['자동차', '저금통', '조개', '주전자'] },
+                { diff: 'easy', words: ['자전거', '제비', '종이접기', '지우개'] },
+                { diff: 'easy', words: ['장미', '젖소', '주사위', '진달래'] },
+                { diff: 'medium', words: ['자두', '자리', '자석', '자연'] },
+                { diff: 'medium', words: ['장갑', '장난감', '장독대', '장소'] },
+                { diff: 'medium', words: ['조각', '조약돌', '조카', '조화'] },
+                { diff: 'hard', words: ['재미', '쟁반', '저울', '제비꽃'] },
+                { diff: 'hard', words: ['좌석', '죄송', '주머니', '쥐'] },
+                { diff: 'hard', words: ['쥬스', '즈음', '지렁이', '집게'] },
+                { diff: 'hard', words: ['잔디', '잠자리', '잡지', '장화'] }
+            ],
+            'ㅊ': [
+                { diff: 'easy', words: ['차표', '천사', '초콜릿', '축구공'] },
+                { diff: 'easy', words: ['참새', '청소기', '촛불', '치약'] },
+                { diff: 'easy', words: ['창문', '체조', '추석', '친구'] },
+                { diff: 'medium', words: ['차례', '차림표', '차이', '차창'] },
+                { diff: 'medium', words: ['천둥', '천문학', '천장', '천재'] },
+                { diff: 'medium', words: ['초가집', '초록색', '초등학교', '초원'] },
+                { diff: 'hard', words: ['채소', '책가방', '챔피언', '챙'] },
+                { diff: 'hard', words: ['처마', '체온계', '쳐다보다', '최고'] },
+                { diff: 'hard', words: ['추위', '취미', '치마', '칭찬'] },
+                { diff: 'hard', words: ['찰흙', '참외', '창고', '찾다'] }
+            ],
+            'ㅋ': [
+                { diff: 'easy', words: ['카메라', '커피', '코끼리', '쿠키'] },
+                { diff: 'easy', words: ['카드', '컴퓨터', '코알라', '크레파스'] },
+                { diff: 'easy', words: ['카네이션', '케이크', '콩나물', '키위'] },
+                { diff: 'medium', words: ['카레', '카운터', '카펫', '카페'] },
+                { diff: 'medium', words: ['코고리', '코너', '코트', '코피'] },
+                { diff: 'medium', words: ['쿠션', '쿨러', '쿵쿵', '큐브'] },
+                { diff: 'hard', words: ['캐릭터', '캐스터네츠', '캠핑', '캥거루'] },
+                { diff: 'hard', words: ['커튼', '케첩', '켜다', '쾌감'] },
+                { diff: 'hard', words: ['코인', '쿼카', '퀴즈', '크기'] },
+                { diff: 'hard', words: ['칼국수', '캄캄하다', '캅셀', '캉캉'] }
+            ],
+            'ㅌ': [
+                { diff: 'easy', words: ['타조', '턱받이', '토끼', '투구'] },
+                { diff: 'easy', words: ['타이어', '테니스', '토마토', '튀김'] },
+                { diff: 'easy', words: ['태극기', '텔레비전', '통나무', '티셔츠'] },
+                { diff: 'medium', words: ['타령', '타원', '타일', '타자기'] },
+                { diff: 'medium', words: ['토론', '토요일', '토지', '토픽'] },
+                { diff: 'medium', words: ['투명', '투수', '투표', '투혼'] },
+                { diff: 'hard', words: ['태권도', '태양', '택시', '탬버린'] },
+                { diff: 'hard', words: ['터널', '테이프', '퇴근', '투구꽃'] },
+                { diff: 'hard', words: ['튀어나오다', '튜브', '트럭', '특기'] },
+                { diff: 'hard', words: ['탐정', '탑승', '탕수육', '태풍'] }
+            ],
+            'ㅍ': [
+                { diff: 'easy', words: ['파도', '퍼즐', '포도', '푸딩'] },
+                { diff: 'easy', words: ['파란색', '펭귄', '폭포', '피아노'] },
+                { diff: 'easy', words: ['파인애플', '편지', '풍선', '피리'] },
+                { diff: 'medium', words: ['파리', '파마', '파수꾼', '파출소'] },
+                { diff: 'medium', words: ['포대기', '포스터', '포장', '포크'] },
+                { diff: 'medium', words: ['풍경', '풍뎅이', '풍력', '풍차'] },
+                { diff: 'hard', words: ['패딩', '패스', '팽이', '팸플릿'] },
+                { diff: 'hard', words: ['페인트', '펴다', '폐품', '표범'] },
+                { diff: 'hard', words: ['표지판', '푸르다', '휘파람', '프라이팬'] },
+                { diff: 'hard', words: ['팔찌', '팥빙수', '팽팽하다', '평화'] }
+            ],
+            'ㅎ': [
+                { diff: 'easy', words: ['하마', '허수아비', '호랑이', '후추'] },
+                { diff: 'easy', words: ['하늘', '혀', '호박', '휴지'] },
+                { diff: 'easy', words: ['할머니', '해바라기', '화분', '히포'] },
+                { diff: 'medium', words: ['학교', '학생', '학용품', '학원'] },
+                { diff: 'medium', words: ['호두', '호루라기', '호수', '호텔'] },
+                { diff: 'medium', words: ['화살', '화요일', '화장실', '화학'] },
+                { diff: 'hard', words: ['해님', '햇살', '행복', '향수'] },
+                { diff: 'hard', words: ['허리띠', '헤엄', '혜성', '화재'] },
+                { diff: 'hard', words: ['횃불', '회오리', '휘장', '희망'] },
+                { diff: 'hard', words: ['할아버지', '함박눈', '합창', '항아리'] }
+            ]
+        };
+
+        // 한글 자모 분해 및 맞춤 해설 생성기
+        const CHO_LIST = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+        const JUNG_LIST = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
+        const JONG_LIST = ['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+
+        function decomposeHangul(ch) {
+            const code = ch.charCodeAt(0) - 0xAC00;
+            if (code < 0 || code > 11171) return { char: ch, cho: ch, jung: '', jong: '' };
+            const choIdx = Math.floor(code / 588);
+            const jungIdx = Math.floor((code % 588) / 28);
+            const jongIdx = code % 28;
+            return {
+                char: ch,
+                cho: CHO_LIST[choIdx],
+                jung: JUNG_LIST[jungIdx],
+                jong: JONG_LIST[jongIdx]
+            };
+        }
+
+        function buildExplanation(sortedWords) {
+            const firstChars = sortedWords.map(w => decomposeHangul(w[0]));
+            const uniqueFirst = [...new Set(sortedWords.map(w => w[0]))];
+            const uniqueJungs = [...new Set(firstChars.map(d => d.jung))];
+
+            if (uniqueFirst.length === 4 && uniqueJungs.length === 4) {
+                const chain = firstChars.map(d => `'${d.char}'(${d.jung})`).join(' → ');
+                return `첫 글자 모음 차례가 <strong>${chain}</strong> 순서이므로 <strong>${sortedWords.join(' → ')}</strong> 차례가 됩니다.`;
+            }
+            if (uniqueFirst.length === 1) {
+                const secondChars = sortedWords.map(w => w[1] ? `'${w[1]}'` : '(없음)').join(' → ');
+                return `첫 글자 '${uniqueFirst[0]}'이(가) 모두 같으므로 둘째 글자 <strong>${secondChars}</strong> 차례를 비교해 <strong>${sortedWords.join(' → ')}</strong> 순서가 됩니다.`;
+            }
+            const detail = sortedWords.map(w => {
+                const d = decomposeHangul(w[0]);
+                const jongText = d.jong ? `받침 '${d.jong}'` : '받침 없음';
+                return `<strong>${w}</strong>(${d.char}: 모음 '${d.jung}', ${jongText})`;
+            }).join(' → ');
+            return `첫 글자의 모음과 받침, 둘째 글자 차례를 따져 보면 ${detail} 순서로 사전에 나옵니다.`;
+        }
+
+        // 전체 140문제 평탄화 및 사전순 정렬 보장
+        const ALL_QUESTIONS = [];
+        CONSONANTS.forEach(cons => {
+            RAW_BANK[cons].forEach((item, idx) => {
+                const sorted = [...item.words].sort((a, b) => a.localeCompare(b, 'ko-KR'));
+                ALL_QUESTIONS.push({
+                    id: `${cons}-${idx + 1}`,
+                    consonant: cons,
+                    diff: item.diff,
+                    prompt: `초성 '${cons}' 낱말들을 국어사전에 나오는 차례대로 놓아 보세요!`,
+                    sortedWords: sorted,
+                    explanation: buildExplanation(sorted)
+                });
+            });
+        });
+
+        // 대결 플레이어 테마 설정
+        const PLAYER_THEMES = [
+            { name: '1번 모둠 (빨강)', emoji: '🐯', headerBg: 'bg-rose-500', border: 'border-rose-300', softBg: 'bg-rose-50/40' },
+            { name: '2번 모둠 (파랑)', emoji: '🐳', headerBg: 'bg-sky-500', border: 'border-sky-300', softBg: 'bg-sky-50/40' },
+            { name: '3번 모둠 (초록)', emoji: '🐸', headerBg: 'bg-emerald-500', border: 'border-emerald-300', softBg: 'bg-emerald-50/40' },
+            { name: '4번 모둠 (보라)', emoji: '🦄', headerBg: 'bg-purple-500', border: 'border-purple-300', softBg: 'bg-purple-50/40' }
+        ];
+
+        // 상태 변수
+        let playerCount = 1; // 1 = 1인 연습, 2~4 = 2~4인 실시간 대결
+        let selectedConsonant = 'ALL';
+        let selectedDifficulty = 'all';
+        let questionLimit = 10; // 3, 5, 10, 0(전체)
+        let penaltyMode = 'freeze'; // 'none' | 'freeze' | 'deduct' | 'both'
+        let activeQuizList = [];
+        let currentQuestionIndex = 0;
+
+        // 1인 연습 상태
+        let stars = 0;
+        let currentWords = [];
+        let slots = [null, null, null, null];
+        let isAnsweredCorrectly = false;
+        let questionRecords = [];
+
+        // 2~4인 대결 상태
+        let battlePlayers = [];
+        let roundSolvedCount = 0;
+        let soundEnabled = true;
+
+        function playTone(type) {
+            if (!soundEnabled) return;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const now = ctx.currentTime;
+
+                if (type === 'pop') {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(760, now + 0.08);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.09);
+                } else if (type === 'success') {
+                    [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+                        gain.gain.setValueAtTime(0.15, now + idx * 0.08);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.25);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now + idx * 0.08);
+                        osc.stop(now + idx * 0.08 + 0.26);
+                    });
+                } else if (type === 'error') {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.linearRampToValueAtTime(165, now + 0.22);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                } else if (type === 'skip') {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.linearRampToValueAtTime(360, now + 0.14);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.16);
+                } else if (type === 'finish') {
+                    [523.25, 659.25, 783.99, 659.25, 1046.5].forEach((freq, idx) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+                        gain.gain.setValueAtTime(0.16, now + idx * 0.11);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.35);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now + idx * 0.11);
+                        osc.stop(now + idx * 0.11 + 0.36);
+                    });
+                }
+            } catch (e) {}
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+            if (soundEnabled) playTone('pop');
+        }
+
+        function renderConsonantSelector() {
+            const container = document.getElementById('consonant-selector');
+            const items = ['ALL', ...CONSONANTS];
+            container.innerHTML = items.map(c => {
+                const label = c === 'ALL' ? '전체' : c;
+                return `<button onclick="setConsonant('${c}')" id="cons-${c}" class="cons-btn font-jua text-[11px] sm:text-xs px-2 py-0.5 rounded-lg border transition cursor-pointer">${label}</button>`;
+            }).join('');
+        }
+
+        function buildActiveQuizList() {
+            let pool = ALL_QUESTIONS.filter(q => {
+                const matchCons = selectedConsonant === 'ALL' || q.consonant === selectedConsonant;
+                const matchDiff = selectedDifficulty === 'all' || q.diff === selectedDifficulty;
+                return matchCons && matchDiff;
+            });
+
+            if (pool.length === 0) {
+                pool = ALL_QUESTIONS.filter(q => selectedConsonant === 'ALL' || q.consonant === selectedConsonant);
+            }
+
+            if (selectedConsonant === 'ALL') {
+                const shuffled = [...pool].sort(() => Math.random() - 0.5);
+                activeQuizList = questionLimit > 0 ? shuffled.slice(0, Math.min(questionLimit, shuffled.length)) : shuffled;
+            } else {
+                const ordered = [...pool];
+                activeQuizList = questionLimit > 0 ? ordered.slice(0, Math.min(questionLimit, ordered.length)) : ordered;
+            }
+        }
+
+        function setPlayerCount(count) {
+            playerCount = count;
+            updateFilterStyles();
+            initQuiz();
+            playTone('pop');
+        }
+
+        function setQuestionLimit(limit) {
+            questionLimit = limit;
+            buildActiveQuizList();
+            updateFilterStyles();
+            initQuiz();
+            playTone('pop');
+        }
+
+        function setConsonant(cons) {
+            selectedConsonant = cons;
+            buildActiveQuizList();
+            updateFilterStyles();
+            initQuiz();
+            playTone('pop');
+        }
+
+        function setDifficulty(diff) {
+            selectedDifficulty = diff;
+            buildActiveQuizList();
+            updateFilterStyles();
+            initQuiz();
+            playTone('pop');
+        }
+
+        function setPenaltyMode(mode) {
+            penaltyMode = mode;
+            updateFilterStyles();
+            playTone('pop');
+        }
+
+        function clearAllFreezeTimers() {
+            battlePlayers.forEach(p => {
+                if (p.freezeTimer) {
+                    clearInterval(p.freezeTimer);
+                    p.freezeTimer = null;
+                }
+                p.freezeRemaining = 0;
+            });
+        }
+
+        function updateFilterStyles() {
+            // 인원 버튼 스타일 갱신
+            [1, 2, 3, 4].forEach(cnt => {
+                const btn = document.getElementById(`player-btn-${cnt}`);
+                if (!btn) return;
+                if (cnt === playerCount) {
+                    btn.className = "player-btn font-jua text-xs px-2 py-0.5 rounded-lg border bg-rose-500 text-white border-rose-600 shadow-xs cursor-pointer";
+                } else {
+                    btn.className = "player-btn font-jua text-xs px-2 py-0.5 rounded-lg border bg-white text-slate-600 border-slate-200 hover:bg-rose-100 cursor-pointer";
+                }
+            });
+
+            // 문제 수 버튼 스타일 갱신
+            [3, 5, 10, 0].forEach(lim => {
+                const btn = document.getElementById(`limit-btn-${lim}`);
+                if (!btn) return;
+                if (lim === questionLimit) {
+                    btn.className = "limit-btn font-jua text-xs px-2 py-0.5 rounded-lg border bg-emerald-600 text-white border-emerald-700 shadow-xs cursor-pointer";
+                } else {
+                    btn.className = "limit-btn font-jua text-xs px-2 py-0.5 rounded-lg border bg-white text-slate-600 border-slate-200 hover:bg-emerald-100 cursor-pointer";
+                }
+            });
+
+            // 오답 패널티 설정 줄 (항상 표시 · 1인 연습에서는 적용 안 됨 안내)
+            const penaltyRow = document.getElementById('penalty-setting-row');
+            penaltyRow.classList.remove('hidden');
+            penaltyRow.classList.add('flex');
+
+            // 패널티 버튼 스타일 갱신
+            const penaltyDescMap = {
+                none: '패널티 없이 바로 다시 고칠 수 있어요!',
+                freeze: '틀리면 3초 동안 얼음! 신중하게 생각해요!',
+                deduct: '틀릴 때마다 점수가 1점씩 깎여요! (0점 미만 방지)',
+                both: '틀리면 3초 얼음 + 1점 감점! 신중함 필수!'
+            };
+            ['none', 'freeze', 'deduct', 'both'].forEach(mode => {
+                const btn = document.getElementById(`penalty-${mode}`);
+                if (!btn) return;
+                if (mode === penaltyMode) {
+                    btn.className = "penalty-btn font-jua text-xs px-2 py-0.5 rounded-lg border bg-rose-600 text-white border-rose-700 shadow-xs cursor-pointer";
+                } else {
+                    btn.className = "penalty-btn font-jua text-xs px-2 py-0.5 rounded-lg border bg-white text-slate-600 border-slate-200 hover:bg-rose-100 cursor-pointer";
+                }
+            });
+            document.getElementById('penalty-desc-badge').textContent =
+                penaltyDescMap[penaltyMode] + (playerCount === 1 ? ' · 1인 연습에서는 적용되지 않아요' : '');
+
+            // 난이도 버튼 스타일 갱신
+            ['all', 'easy', 'medium', 'hard'].forEach(d => {
+                const btn = document.getElementById(`diff-${d}`);
+                if (!btn) return;
+                if (d === selectedDifficulty) {
+                    btn.className = "diff-btn font-jua text-xs px-2 py-0.5 rounded-lg border bg-amber-500 text-white border-amber-600 shadow-xs cursor-pointer";
+                } else {
+                    btn.className = "diff-btn font-jua text-xs px-2 py-0.5 rounded-lg border bg-white text-slate-600 border-slate-200 hover:bg-amber-100 cursor-pointer";
+                }
+            });
+
+            // 초성 버튼 스타일 갱신
+            ['ALL', ...CONSONANTS].forEach(c => {
+                const btn = document.getElementById(`cons-${c}`);
+                if (!btn) return;
+                if (c === selectedConsonant) {
+                    btn.className = "cons-btn font-jua text-[11px] sm:text-xs px-2 py-0.5 rounded-lg border bg-sky-500 text-white border-sky-600 shadow-xs cursor-pointer";
+                } else {
+                    btn.className = "cons-btn font-jua text-[11px] sm:text-xs px-2 py-0.5 rounded-lg border bg-white text-slate-700 border-slate-200 hover:bg-sky-100 cursor-pointer";
+                }
+            });
+
+            const modeText = playerCount === 1 ? '1인 연습' : `${playerCount}인 대결`;
+            const consText = selectedConsonant === 'ALL' ? '전체 초성' : `초성 '${selectedConsonant}'`;
+            const diffTextMap = { all: '전체 난이도', easy: '쉬움', medium: '보통', hard: '어려움' };
+            document.getElementById('pool-info-badge').textContent = `${modeText} · ${consText} · ${diffTextMap[selectedDifficulty]} (${activeQuizList.length}라운드)`;
+            const startLabel = document.getElementById('start-game-label');
+            if (startLabel) startLabel.textContent = playerCount === 1 ? '연습 시작' : `${playerCount}인 대결 시작`;
+        }
+
+        function initQuiz() {
+            clearAllFreezeTimers();
+            currentQuestionIndex = 0;
+            stars = 0;
+            questionRecords = new Array(activeQuizList.length).fill('unanswered');
+            updateStarDisplay();
+
+            document.getElementById('result-screen').classList.add('hidden');
+
+            if (playerCount === 1) {
+                document.getElementById('solo-star-badge').classList.remove('hidden');
+                document.getElementById('solo-quiz-container').classList.remove('hidden');
+                document.getElementById('battle-quiz-container').classList.add('hidden');
+                document.getElementById('teacher-autofill-btn').classList.remove('hidden');
+            } else {
+                document.getElementById('solo-star-badge').classList.add('hidden');
+                document.getElementById('solo-quiz-container').classList.add('hidden');
+                document.getElementById('battle-quiz-container').classList.remove('hidden');
+                document.getElementById('teacher-autofill-btn').classList.add('hidden');
+
+                // 플레이어 초기화 (기존 이름 유지)
+                const oldNames = battlePlayers.map(p => p.name);
+                battlePlayers = Array.from({ length: playerCount }, (_, idx) => ({
+                    id: idx,
+                    name: oldNames[idx] || PLAYER_THEMES[idx].name,
+                    emoji: PLAYER_THEMES[idx].emoji,
+                    theme: PLAYER_THEMES[idx],
+                    score: 0,
+                    slots: [null, null, null, null],
+                    words: [],
+                    solvedRank: null,
+                    wrongMessage: '',
+                    freezeRemaining: 0,
+                    freezeTimer: null
+                }));
+            }
+
+            loadQuestion(currentQuestionIndex);
+        }
+
+        function updateStarDisplay() {
+            document.getElementById('star-count').textContent = stars;
+        }
+
+        function shuffleNotSorted(items) {
+            let shuffled = [...items];
+            let attempts = 0;
+            do {
+                for (let i = shuffled.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+                }
+                attempts++;
+            } while (
+                shuffled.every((item, idx) => item.correctOrder === idx) &&
+                attempts < 15
+            );
+            return shuffled;
+        }
+
+        function loadQuestion(index) {
+            const q = activeQuizList[index];
+            const total = activeQuizList.length;
+
+            const consTitle = selectedConsonant === 'ALL' ? `전체 초성 (${q.consonant})` : `초성 '${q.consonant}' 집중 탐험`;
+            document.getElementById('level-badge').textContent = consTitle;
+            document.getElementById('progress-text').textContent = `${index + 1} / ${total} 라운드`;
+            document.getElementById('progress-bar').style.width = `${((index + 1) / total) * 100}%`;
+
+            updateTeacherAnswerPreview(q);
+
+            if (playerCount === 1) {
+                loadSoloQuestion(index, q);
+            } else {
+                loadBattleQuestion(index, q);
+            }
+        }
+
+        // =====================================================================
+        // 1인 연습 모드 로직
+        // =====================================================================
+        function loadSoloQuestion(index, q) {
+            isAnsweredCorrectly = false;
+            slots = [null, null, null, null];
+
+            document.getElementById('question-step-pill').textContent = `문제 ${index + 1}`;
+            const diffPill = document.getElementById('question-diff-pill');
+            const meta = diffMeta[q.diff];
+            diffPill.textContent = meta.label;
+            diffPill.className = `inline-block font-jua text-xs sm:text-sm px-3 py-0.5 rounded-full border ${meta.badgeClass}`;
+
+            document.getElementById('question-title').textContent = q.prompt;
+
+            const feedbackBox = document.getElementById('feedback-box');
+            feedbackBox.classList.add('hidden');
+            feedbackBox.className = 'hidden rounded-xl p-2.5 sm:p-3 border-2 transition-all';
+
+            document.getElementById('check-btn').classList.remove('hidden');
+            document.getElementById('check-btn').disabled = true;
+            document.getElementById('next-btn').classList.add('hidden');
+            document.getElementById('reset-slots-btn').disabled = false;
+
+            document.getElementById('prev-btn').disabled = (index === 0);
+            const skipBtn = document.getElementById('skip-btn');
+            skipBtn.classList.remove('hidden');
+            skipBtn.textContent = (index === activeQuizList.length - 1) ? '⏭️ 건너뛰고 결과 보기' : '⏭️ 건너뛰기';
+
+            const rawWords = q.sortedWords.map((word, idx) => ({
+                id: idx,
+                text: word,
+                correctOrder: idx,
+                colorClass: cardColors[idx % cardColors.length],
+                placedSlot: null
+            }));
+
+            currentWords = shuffleNotSorted(rawWords);
+            renderSoloBoard();
+        }
+
+        function renderSoloBoard() {
+            const slotsContainer = document.getElementById('answer-slots');
+            const poolContainer = document.getElementById('word-pool');
+            
+            slotsContainer.innerHTML = '';
+            poolContainer.innerHTML = '';
+
+            for (let i = 0; i < 4; i++) {
+                const wordId = slots[i];
+                const slotDiv = document.createElement('div');
+                slotDiv.dataset.slotIndex = i;
+                slotDiv.addEventListener('dragover', (e) => e.preventDefault());
+                slotDiv.addEventListener('drop', (e) => handleSoloDropOnSlot(e, i));
+
+                if (wordId === null) {
+                    slotDiv.className = "slot-dashed bg-white/80 rounded-2xl gf-card flex flex-col items-center justify-center p-1.5 transition-all";
+                    slotDiv.innerHTML = `
+                        <span class="w-6 h-6 rounded-full bg-amber-200 text-amber-800 font-jua text-xs sm:text-sm flex items-center justify-center mb-0.5">${i + 1}</span>
+                        <span class="text-[11px] sm:text-xs font-bold text-slate-400">${i + 1}번째 낱말</span>
+                    `;
+                } else {
+                    const wordObj = currentWords.find(w => w.id === wordId);
+                    slotDiv.className = `relative rounded-2xl gf-card flex items-center justify-center border-2 ${wordObj.colorClass} card-shadow cursor-pointer transition-all animate-pop-in`;
+                    
+                    if (!isAnsweredCorrectly) {
+                        slotDiv.onclick = () => removeWordFromSlot(i);
+                    }
+
+                    slotDiv.innerHTML = `
+                        <span class="absolute top-1.5 left-2 w-5 h-5 rounded-full bg-slate-800 text-white font-jua text-xs flex items-center justify-center shadow-xs">${i + 1}</span>
+                        ${!isAnsweredCorrectly ? `<span class="absolute top-1.5 right-2 text-xs text-slate-400 font-bold">✕</span>` : ''}
+                        <span class="font-jua gf-word tracking-wide px-2 text-center">${wordObj.text}</span>
+                    `;
+                }
+                slotsContainer.appendChild(slotDiv);
+            }
+
+            currentWords.forEach((wordObj) => {
+                const isPlaced = wordObj.placedSlot !== null;
+                const cardWrapper = document.createElement('div');
+
+                if (isPlaced) {
+                    cardWrapper.className = "rounded-2xl gf-card bg-slate-100/80 border-2 border-dashed border-slate-200 flex items-center justify-center";
+                    cardWrapper.innerHTML = `<span class="text-slate-300 font-jua gf-word">${wordObj.text}</span>`;
+                } else {
+                    cardWrapper.className = `rounded-2xl gf-card border-2 ${wordObj.colorClass} card-shadow flex items-center justify-center cursor-pointer transition-all select-none px-2`;
+                    cardWrapper.draggable = true;
+                    cardWrapper.onclick = () => placeWordInNextEmptySlot(wordObj.id);
+                    cardWrapper.addEventListener('dragstart', (e) => {
+                        e.dataTransfer.setData('text/plain', wordObj.id);
+                    });
+
+                    cardWrapper.innerHTML = `
+                        <span class="font-jua gf-word tracking-wide text-center">${wordObj.text}</span>
+                    `;
+                }
+                poolContainer.appendChild(cardWrapper);
+            });
+
+            document.getElementById('check-btn').disabled = !slots.every(val => val !== null);
+        }
+
+        function placeWordInNextEmptySlot(wordId) {
+            if (isAnsweredCorrectly) return;
+            const emptyIndex = slots.indexOf(null);
+            if (emptyIndex === -1) return;
+
+            const wordObj = currentWords.find(w => w.id === wordId);
+            if (!wordObj || wordObj.placedSlot !== null) return;
+
+            slots[emptyIndex] = wordId;
+            wordObj.placedSlot = emptyIndex;
+            playTone('pop');
+            hideFeedback();
+            renderSoloBoard();
+        }
+
+        function removeWordFromSlot(slotIndex) {
+            if (isAnsweredCorrectly) return;
+            const wordId = slots[slotIndex];
+            if (wordId === null) return;
+
+            const wordObj = currentWords.find(w => w.id === wordId);
+            if (wordObj) wordObj.placedSlot = null;
+            slots[slotIndex] = null;
+            playTone('pop');
+            hideFeedback();
+            renderSoloBoard();
+        }
+
+        function handleSoloDropOnSlot(e, targetSlotIndex) {
+            e.preventDefault();
+            if (isAnsweredCorrectly) return;
+            const wordId = parseInt(e.dataTransfer.getData('text/plain'), 10);
+            if (isNaN(wordId)) return;
+
+            const draggedWord = currentWords.find(w => w.id === wordId);
+            if (!draggedWord) return;
+
+            if (draggedWord.placedSlot !== null) {
+                slots[draggedWord.placedSlot] = null;
+            }
+            if (slots[targetSlotIndex] !== null) {
+                const existingWord = currentWords.find(w => w.id === slots[targetSlotIndex]);
+                if (existingWord) existingWord.placedSlot = null;
+            }
+
+            slots[targetSlotIndex] = wordId;
+            draggedWord.placedSlot = targetSlotIndex;
+            playTone('pop');
+            hideFeedback();
+            renderSoloBoard();
+        }
+
+        function resetCurrentSlots() {
+            if (isAnsweredCorrectly) return;
+            slots = [null, null, null, null];
+            currentWords.forEach(w => w.placedSlot = null);
+            playTone('pop');
+            hideFeedback();
+            renderSoloBoard();
+        }
+
+        function hideFeedback() {
+            document.getElementById('feedback-box').classList.add('hidden');
+        }
+
+        function checkAnswer() {
+            if (isAnsweredCorrectly) return;
+            const q = activeQuizList[currentQuestionIndex];
+            const isAllCorrect = slots.every((wordId, slotIdx) => {
+                const wordObj = currentWords.find(w => w.id === wordId);
+                return wordObj && wordObj.correctOrder === slotIdx;
+            });
+
+            const feedbackBox = document.getElementById('feedback-box');
+            const feedbackIcon = document.getElementById('feedback-icon');
+            const feedbackTitle = document.getElementById('feedback-title');
+            const feedbackDesc = document.getElementById('feedback-desc');
+
+            feedbackBox.classList.remove('hidden');
+
+            if (isAllCorrect) {
+                isAnsweredCorrectly = true;
+                playTone('success');
+
+                if (questionRecords[currentQuestionIndex] !== 'solved') {
+                    stars++;
+                    questionRecords[currentQuestionIndex] = 'solved';
+                    updateStarDisplay();
+                }
+
+                feedbackBox.className = "rounded-xl p-2.5 sm:p-3 border-2 bg-emerald-50 border-emerald-300 text-emerald-900 animate-pop-in";
+                feedbackIcon.textContent = "🎉";
+                feedbackTitle.textContent = "정답이에요! 참 잘했어요!";
+                feedbackDesc.innerHTML = q.explanation;
+
+                document.getElementById('check-btn').classList.add('hidden');
+                document.getElementById('reset-slots-btn').disabled = true;
+                document.getElementById('skip-btn').classList.add('hidden');
+
+                const nextBtn = document.getElementById('next-btn');
+                nextBtn.classList.remove('hidden');
+                nextBtn.textContent = (currentQuestionIndex === activeQuizList.length - 1) ? "🏆 수료증 받기" : "다음 문제로 이동 ➡️";
+
+                renderSoloBoard();
+            } else {
+                playTone('error');
+                let firstWrongIndex = -1;
+                for (let i = 0; i < 4; i++) {
+                    const wordObj = currentWords.find(w => w.id === slots[i]);
+                    if (wordObj.correctOrder !== i) {
+                        firstWrongIndex = i;
+                        break;
+                    }
+                }
+
+                feedbackBox.className = "rounded-xl p-2.5 sm:p-3 border-2 bg-rose-50 border-rose-300 text-rose-900 animate-wiggle";
+                feedbackIcon.textContent = "🤔";
+                feedbackTitle.textContent = "아쉬워요! 순서를 다시 한 번 살펴볼까요?";
+                feedbackDesc.innerHTML = `<strong>${firstWrongIndex + 1}번째 칸</strong>부터 차례가 맞지 않아요. 첫 글자의 모음과 받침, 둘째 글자 순서를 비교해 보세요!`;
+            }
+        }
+
+        // =====================================================================
+        // 2~4인 실시간 대결 모드 로직
+        // =====================================================================
+        function loadBattleQuestion(index, q) {
+            clearAllFreezeTimers();
+            roundSolvedCount = 0;
+
+            document.getElementById('battle-step-pill').textContent = `라운드 ${index + 1}`;
+            const diffPill = document.getElementById('battle-diff-pill');
+            const meta = diffMeta[q.diff];
+            diffPill.textContent = meta.label;
+            diffPill.className = `inline-block font-jua text-xs px-2.5 py-0.5 rounded-full border ${meta.badgeClass}`;
+            document.getElementById('battle-question-title').textContent = q.prompt;
+
+            document.getElementById('battle-round-explanation').classList.add('hidden');
+            document.getElementById('battle-explanation-text').innerHTML = q.explanation;
+
+            document.getElementById('battle-prev-btn').disabled = (index === 0);
+            const nextBtn = document.getElementById('battle-next-btn');
+            nextBtn.className = "font-jua text-sm sm:text-base py-1.5 px-5 rounded-lg shadow-xs bg-amber-500 hover:bg-amber-600 text-white cursor-pointer transition";
+            nextBtn.textContent = (index === activeQuizList.length - 1) ? "🏆 최종 순위 시상대 보기" : "다음 라운드로 이동 ➡️";
+
+            const skipBtn = document.getElementById('battle-skip-btn');
+            skipBtn.textContent = (index === activeQuizList.length - 1) ? "⏭️ 건너뛰고 시상대 보기" : "⏭️ 라운드 건너뛰기";
+
+            const rawWords = q.sortedWords.map((word, idx) => ({
+                id: idx,
+                text: word,
+                correctOrder: idx,
+                colorClass: cardColors[idx % cardColors.length],
+                placedSlot: null
+            }));
+            const baseShuffled = shuffleNotSorted(rawWords);
+
+            battlePlayers.forEach(p => {
+                p.slots = [null, null, null, null];
+                p.solvedRank = null;
+                p.wrongMessage = '';
+                p.freezeRemaining = 0;
+                p.freezeTimer = null;
+                p.words = baseShuffled.map(w => ({ ...w, placedSlot: null }));
+            });
+
+            renderBattleBoards();
+        }
+
+        function renderBattleBoards() {
+            const grid = document.getElementById('battle-players-grid');
+            grid.dataset.players = String(playerCount);
+            grid.className = "battle-grid flex-1 min-h-0";
+
+            grid.innerHTML = battlePlayers.map(p => {
+                const isSolved = p.solvedRank !== null;
+                const isFrozen = p.freezeRemaining > 0;
+                const isLocked = isSolved || isFrozen;
+                const isAllFilled = p.slots.every(v => v !== null);
+                const rankBadges = {
+                    1: { text: '🥇 1등 통과 (+3점)', cls: 'bg-amber-400 text-amber-950' },
+                    2: { text: '🥈 2등 통과 (+2점)', cls: 'bg-slate-300 text-slate-900' },
+                    3: { text: '🥉 3등 통과 (+1점)', cls: 'bg-orange-300 text-orange-950' },
+                    4: { text: '🏅 완주 (+1점)', cls: 'bg-emerald-200 text-emerald-900' }
+                };
+
+                const slotsHtml = [0, 1, 2, 3].map(slotIdx => {
+                    const wordId = p.slots[slotIdx];
+                    if (wordId === null) {
+                        return `
+                            <div class="slot-dashed bg-white/90 rounded-lg bf-card flex items-center justify-center p-1">
+                                <span class="w-4 h-4 rounded-full bg-slate-200 text-slate-600 font-jua text-[11px] flex items-center justify-center">${slotIdx + 1}</span>
+                            </div>
+                        `;
+                    } else {
+                        const wObj = p.words.find(w => w.id === wordId);
+                        return `
+                            <div ${!isLocked ? `onclick="removeBattleSlot(${p.id}, ${slotIdx})"` : ''}
+                                class="relative rounded-lg bf-card flex items-center justify-center border-2 ${wObj.colorClass} card-shadow ${!isLocked ? 'cursor-pointer' : ''} px-1">
+                                <span class="absolute top-0.5 left-1 w-3.5 h-3.5 rounded-full bg-slate-800 text-white font-jua text-[9px] flex items-center justify-center">${slotIdx + 1}</span>
+                                ${!isLocked ? `<span class="absolute top-0 right-1 text-[9px] text-slate-400 font-bold">✕</span>` : ''}
+                                <span class="font-jua bf-word text-center leading-tight">${wObj.text}</span>
+                            </div>
+                        `;
+                    }
+                }).join('');
+
+                const poolHtml = p.words.map(wObj => {
+                    if (wObj.placedSlot !== null) {
+                        return `
+                            <div class="rounded-lg bf-card bg-slate-100/80 border border-dashed border-slate-300 flex items-center justify-center">
+                                <span class="text-slate-300 font-jua bf-word">${wObj.text}</span>
+                            </div>
+                        `;
+                    } else {
+                        return `
+                            <button onclick="placeBattleWord(${p.id}, ${wObj.id})" ${isLocked ? 'disabled' : ''}
+                                class="rounded-lg bf-card border-2 ${wObj.colorClass} card-shadow flex items-center justify-center cursor-pointer transition px-1 disabled:opacity-50">
+                                <span class="font-jua bf-word text-center leading-tight">${wObj.text}</span>
+                            </button>
+                        `;
+                    }
+                }).join('');
+
+                return `
+                    <div class="relative bg-white rounded-2xl border-2 ${p.theme.border} shadow-sm overflow-hidden h-full min-h-0 flex flex-col justify-between transition-all ${isSolved ? 'ring-2 ring-emerald-400' : ''}">
+                        <div class="${p.theme.headerBg} text-white px-3 py-1.5 flex items-center justify-between shrink-0">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-base sm:text-lg bg-white/20 w-6 h-6 rounded-full flex items-center justify-center">${p.emoji}</span>
+                                <input type="text" value="${p.name}" onchange="renameBattlePlayer(${p.id}, this.value)"
+                                    title="클릭해서 모둠/학생 이름을 바꿀 수 있어요"
+                                    class="font-jua text-sm sm:text-base bg-transparent border-b border-white/40 focus:border-white focus:outline-none w-28 sm:w-36 text-white placeholder-white/70" />
+                            </div>
+                            <div class="flex items-center gap-1 bg-black/20 px-2.5 py-0.5 rounded-lg">
+                                <span class="text-xs">🏆</span>
+                                <span class="font-jua text-sm sm:text-base">${p.score}점</span>
+                            </div>
+                        </div>
+
+                        <div class="relative p-1.5 sm:p-2.5 ${p.theme.softBg} flex-1 min-h-0 overflow-hidden flex flex-col justify-between gap-1.5 sm:gap-2">
+                            ${isFrozen ? `
+                                <div class="absolute inset-0 z-20 bg-sky-900/80 backdrop-blur-[2px] flex flex-col items-center justify-center text-white p-2 text-center animate-pop-in">
+                                    <span class="text-3xl mb-0.5 animate-bounce">🧊</span>
+                                    <p class="font-jua text-base sm:text-lg text-sky-200">오답 얼음 패널티! (${p.freezeRemaining}초)</p>
+                                    <p class="text-[11px] sm:text-xs text-sky-100">${p.wrongMessage}</p>
+                                </div>
+                            ` : ''}
+
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="font-jua text-[11px] sm:text-xs text-slate-600">📚 사전에 나오는 순서 (1 → 4)</span>
+                                    ${!isLocked ? `
+                                        <button onclick="resetBattlePlayerSlots(${p.id})" class="text-[11px] font-bold text-slate-500 hover:text-rose-600 bg-white px-2 py-0.5 rounded-md border border-slate-200 cursor-pointer">
+                                            🔄 비우기
+                                        </button>
+                                    ` : ''}
+                                </div>
+                                <div class="grid grid-cols-4 gap-1.5">
+                                    ${slotsHtml}
+                                </div>
+                            </div>
+
+                            <div class="space-y-1.5 sm:space-y-2">
+                                <div class="grid grid-cols-4 gap-1.5">
+                                    ${poolHtml}
+                                </div>
+
+                                <div>
+                                    ${isSolved ? `
+                                        <div class="w-full py-1.5 px-2 rounded-lg font-jua text-xs sm:text-sm text-center ${rankBadges[p.solvedRank].cls} shadow-xs animate-pop-in">
+                                            ${rankBadges[p.solvedRank].text}
+                                        </div>
+                                    ` : `
+                                        <div class="flex items-center gap-1.5">
+                                            <button onclick="checkBattlePlayerAnswer(${p.id})" ${(!isAllFilled || isFrozen) ? 'disabled' : ''}
+                                                class="w-full font-jua text-xs sm:text-sm py-1.5 px-3 rounded-lg shadow-xs transition bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+                                                ✨ 정답 외치기!
+                                            </button>
+                                        </div>
+                                        ${(p.wrongMessage && !isFrozen) ? `
+                                            <p class="text-[11px] font-bold text-rose-600 text-center mt-0.5 animate-wiggle">${p.wrongMessage}</p>
+                                        ` : ''}
+                                    `}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renameBattlePlayer(playerId, newName) {
+            const p = battlePlayers[playerId];
+            if (!p) return;
+            const trimmed = newName.trim();
+            if (trimmed) p.name = trimmed;
+        }
+
+        function placeBattleWord(playerId, wordId) {
+            const p = battlePlayers[playerId];
+            if (!p || p.solvedRank !== null || p.freezeRemaining > 0) return;
+
+            const emptyIdx = p.slots.indexOf(null);
+            if (emptyIdx === -1) return;
+
+            const wObj = p.words.find(w => w.id === wordId);
+            if (!wObj || wObj.placedSlot !== null) return;
+
+            p.slots[emptyIdx] = wordId;
+            wObj.placedSlot = emptyIdx;
+            p.wrongMessage = '';
+            playTone('pop');
+            renderBattleBoards();
+        }
+
+        function removeBattleSlot(playerId, slotIdx) {
+            const p = battlePlayers[playerId];
+            if (!p || p.solvedRank !== null || p.freezeRemaining > 0) return;
+
+            const wordId = p.slots[slotIdx];
+            if (wordId === null) return;
+
+            const wObj = p.words.find(w => w.id === wordId);
+            if (wObj) wObj.placedSlot = null;
+            p.slots[slotIdx] = null;
+            p.wrongMessage = '';
+            playTone('pop');
+            renderBattleBoards();
+        }
+
+        function resetBattlePlayerSlots(playerId) {
+            const p = battlePlayers[playerId];
+            if (!p || p.solvedRank !== null || p.freezeRemaining > 0) return;
+
+            p.slots = [null, null, null, null];
+            p.words.forEach(w => w.placedSlot = null);
+            p.wrongMessage = '';
+            playTone('pop');
+            renderBattleBoards();
+        }
+
+        function checkBattlePlayerAnswer(playerId) {
+            const p = battlePlayers[playerId];
+            if (!p || p.solvedRank !== null || p.freezeRemaining > 0) return;
+
+            const isCorrect = p.slots.every((wordId, idx) => {
+                const wObj = p.words.find(w => w.id === wordId);
+                return wObj && wObj.correctOrder === idx;
+            });
+
+            if (isCorrect) {
+                playTone('success');
+                roundSolvedCount++;
+                p.solvedRank = roundSolvedCount;
+                const earned = roundSolvedCount === 1 ? 3 : (roundSolvedCount === 2 ? 2 : 1);
+                p.score += earned;
+                p.wrongMessage = '';
+                questionRecords[currentQuestionIndex] = 'battle_done';
+
+                document.getElementById('battle-round-explanation').classList.remove('hidden');
+                const nextBtn = document.getElementById('battle-next-btn');
+                nextBtn.className = "font-jua text-sm sm:text-base py-1.5 px-5 rounded-lg shadow-md bg-amber-500 hover:bg-amber-600 text-white cursor-pointer transition animate-bounce-short";
+            } else {
+                playTone('error');
+                let firstWrong = 0;
+                for (let i = 0; i < 4; i++) {
+                    const wObj = p.words.find(w => w.id === p.slots[i]);
+                    if (wObj.correctOrder !== i) {
+                        firstWrong = i + 1;
+                        break;
+                    }
+                }
+
+                const useDeduct = (penaltyMode === 'deduct' || penaltyMode === 'both');
+                const useFreeze = (penaltyMode === 'freeze' || penaltyMode === 'both');
+
+                let penaltyNotice = '';
+                if (useDeduct) {
+                    const before = p.score;
+                    p.score = Math.max(0, p.score - 1);
+                    penaltyNotice = before > 0 ? ' (📉 -1점 감점!)' : ' (0점 유지)';
+                }
+
+                p.wrongMessage = `❌ ${firstWrong}번째 칸부터 차례가 달라요!${penaltyNotice}`;
+
+                if (useFreeze) {
+                    p.freezeRemaining = 3;
+                    if (p.freezeTimer) clearInterval(p.freezeTimer);
+                    p.freezeTimer = setInterval(() => {
+                        p.freezeRemaining--;
+                        if (p.freezeRemaining <= 0) {
+                            clearInterval(p.freezeTimer);
+                            p.freezeTimer = null;
+                            p.freezeRemaining = 0;
+                        }
+                        renderBattleBoards();
+                    }, 1000);
+                }
+            }
+
+            renderBattleBoards();
+        }
+
+        // =====================================================================
+        // 공통 교사용 미리보기 & 힌트표 & 네비게이션
+        // =====================================================================
+        function updateTeacherAnswerPreview(q) {
+            const orderContainer = document.getElementById('teacher-answer-order');
+            const descContainer = document.getElementById('teacher-answer-desc');
+
+            orderContainer.innerHTML = q.sortedWords.map((word, idx) => {
+                const arrow = idx < q.sortedWords.length - 1 ? '<span class="text-purple-400 text-sm mx-0.5">→</span>' : '';
+                return `
+                    <span class="inline-flex items-center gap-1 bg-purple-100 border border-purple-300 px-2.5 py-0.5 rounded-xl">
+                        <span class="w-4 h-4 rounded-full bg-purple-600 text-white text-[11px] flex items-center justify-center">${idx + 1}</span>
+                        <span>${word}</span>
+                    </span>${arrow}
+                `;
+            }).join('');
+
+            descContainer.innerHTML = `<strong>[풀이 핵심]</strong> ${q.explanation}`;
+        }
+
+        function toggleTeacherAnswer() {
+            const panel = document.getElementById('teacher-answer-panel');
+            if (panel.classList.contains('hidden')) setSettingsOpen(false, true);
+            panel.classList.toggle('hidden');
+            playTone('pop');
+        }
+
+        function autoFillCorrectAnswer() {
+            if (playerCount !== 1 || isAnsweredCorrectly) return;
+
+            slots = [null, null, null, null];
+            currentWords.forEach(w => {
+                w.placedSlot = w.correctOrder;
+                slots[w.correctOrder] = w.id;
+            });
+
+            playTone('pop');
+            hideFeedback();
+            renderSoloBoard();
+        }
+
+        function toggleHintTable() {
+            const panel = document.getElementById('hint-table-panel');
+            if (panel.classList.contains('hidden')) setSettingsOpen(false, true);
+            panel.classList.toggle('hidden');
+            playTone('pop');
+        }
+
+        // 설정 패널 열기/닫기 (게임 보드를 밀지 않는 오버레이)
+        function setSettingsOpen(open, silent) {
+            const area = document.getElementById('header-settings-area');
+            const backdrop = document.getElementById('settings-backdrop');
+            const label = document.getElementById('settings-toggle-text');
+            if (!area || !backdrop) return;
+
+            area.classList.toggle('hidden', !open);
+            backdrop.classList.toggle('hidden', !open);
+            document.body.classList.toggle('settings-open', open);
+            if (label) label.textContent = open ? '설정 접기' : '설정';
+
+            if (open) {
+                document.getElementById('teacher-answer-panel').classList.add('hidden');
+                document.getElementById('hint-table-panel').classList.add('hidden');
+            }
+            if (!silent) playTone('pop');
+        }
+
+        function toggleHeaderSettings() {
+            const area = document.getElementById('header-settings-area');
+            setSettingsOpen(area.classList.contains('hidden'));
+        }
+
+        // 게임 시작: 설정 패널을 닫으면 대결/연습 화면이 화면 전체를 채움
+        function startGame() {
+            setSettingsOpen(false);
+        }
+
+        function goToHomeScreen() {
+            clearAllFreezeTimers();
+            document.getElementById('teacher-answer-panel').classList.add('hidden');
+            document.getElementById('hint-table-panel').classList.add('hidden');
+            document.getElementById('result-screen').classList.add('hidden');
+
+            playerCount = 1;
+            selectedConsonant = 'ALL';
+            selectedDifficulty = 'all';
+            questionLimit = 10;
+            penaltyMode = 'freeze';
+
+            renderConsonantSelector();
+            buildActiveQuizList();
+            updateFilterStyles();
+            initQuiz();
+            setSettingsOpen(true, true);
+            playTone('pop');
+        }
+
+        function nextQuestion() {
+            if (currentQuestionIndex < activeQuizList.length - 1) {
+                currentQuestionIndex++;
+                loadQuestion(currentQuestionIndex);
+            } else {
+                showResultScreen();
+            }
+        }
+
+        function skipQuestion() {
+            playTone('skip');
+            if (playerCount === 1) {
+                questionRecords[currentQuestionIndex] = 'skipped';
+            } else {
+                questionRecords[currentQuestionIndex] = 'battle_done';
+            }
+            if (currentQuestionIndex < activeQuizList.length - 1) {
+                currentQuestionIndex++;
+                loadQuestion(currentQuestionIndex);
+            } else {
+                showResultScreen();
+            }
+        }
+
+        function prevQuestion() {
+            if (currentQuestionIndex > 0) {
+                currentQuestionIndex--;
+                loadQuestion(currentQuestionIndex);
+                playTone('pop');
+            }
+        }
+
+        function showResultScreen() {
+            clearAllFreezeTimers();
+            playTone('finish');
+            setSettingsOpen(false, true);
+            document.getElementById('solo-quiz-container').classList.add('hidden');
+            document.getElementById('battle-quiz-container').classList.add('hidden');
+            document.getElementById('teacher-answer-panel').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            const total = activeQuizList.length;
+            const consLabel = selectedConsonant === 'ALL' ? '전체 초성' : `초성 '${selectedConsonant}'`;
+
+            if (playerCount === 1) {
+                document.getElementById('solo-result-card').classList.remove('hidden');
+                document.getElementById('battle-podium-container').classList.add('hidden');
+
+                document.getElementById('result-top-badge').textContent = '🏆 국어사전 익히기 완전 정복 🏆';
+                document.getElementById('result-title').textContent = '국어사전 탐험대 수료증';
+                document.getElementById('result-subtitle').innerHTML =
+                    `<strong class="text-amber-700">${consLabel}</strong> 문제에서 국어사전에 낱말이 실리는 차례를 멋지게 익혔습니다!`;
+
+                document.getElementById('final-stars').textContent = stars;
+                document.getElementById('final-total').textContent = `/ ${total} 개`;
+
+                let comment = '';
+                const ratio = stars / total;
+                if (ratio === 1) {
+                    comment = '와우! 모든 문제를 한 번에 척척 맞힌 국어사전 박사님이에요! 👑';
+                } else if (ratio >= 0.7) {
+                    comment = '참 잘했어요! 복잡한 모음과 받침 순서까지 꼼꼼하게 찾았네요! 👏';
+                } else {
+                    comment = '끝까지 도전한 모습이 멋져요! 힌트표를 보며 다시 한 번 도전해 볼까요? 💪';
+                }
+                document.getElementById('final-comment').textContent = comment;
+            } else {
+                document.getElementById('solo-result-card').classList.add('hidden');
+                document.getElementById('battle-podium-container').classList.remove('hidden');
+
+                document.getElementById('result-top-badge').textContent = `⚔️ ${playerCount}인 실시간 국어사전 대결 결과 ⚔️`;
+                document.getElementById('result-title').textContent = '명예의 국어사전 왕 시상대';
+                document.getElementById('result-subtitle').innerHTML =
+                    `<strong class="text-amber-700">${consLabel}</strong> 대결에서 모든 모둠/친구가 끝까지 최선을 다했습니다!`;
+
+                const sortedPlayers = [...battlePlayers].sort((a, b) => b.score - a.score);
+                const podiumGrid = document.getElementById('battle-podium-grid');
+                podiumGrid.className = `grid grid-cols-1 sm:grid-cols-2 ${playerCount >= 3 ? 'md:grid-cols-' + playerCount : ''} gap-2.5 sm:gap-3`;
+
+                const medals = ['🥇 1위 우승', '🥈 2위 준우승', '🥉 3위', '🏅 4위'];
+                podiumGrid.innerHTML = sortedPlayers.map((p, idx) => {
+                    let rank = idx;
+                    if (idx > 0 && p.score === sortedPlayers[idx - 1].score) {
+                        rank = sortedPlayers.findIndex(item => item.score === p.score);
+                    }
+                    const isFirst = rank === 0;
+                    return `
+                        <div class="rounded-2xl p-3 border-2 result-podium-card ${isFirst ? 'bg-amber-50 border-amber-400 shadow-md' : 'bg-white border-slate-200'} flex flex-col items-center">
+                            <span class="font-jua text-xs sm:text-sm px-2.5 py-0.5 rounded-full mb-1.5 ${isFirst ? 'bg-amber-400 text-amber-950' : 'bg-slate-100 text-slate-700'}">${medals[rank]}</span>
+                            <span class="text-2xl sm:text-3xl mb-0.5">${p.emoji}</span>
+                            <p class="font-jua text-base sm:text-lg text-slate-800">${p.name}</p>
+                            <p class="font-jua text-xl sm:text-2xl text-amber-600 mt-0.5">${p.score}점</p>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const summaryGrid = document.getElementById('result-summary-grid');
+            summaryGrid.innerHTML = activeQuizList.map((q, idx) => {
+                const status = questionRecords[idx];
+                let badgeHtml = '';
+                if (playerCount > 1) {
+                    badgeHtml = status === 'battle_done'
+                        ? '<span class="text-emerald-700 font-bold">⚔️ 완료</span>'
+                        : '<span class="text-slate-400 font-bold">➖ 미진행</span>';
+                } else {
+                    if (status === 'solved') {
+                        badgeHtml = '<span class="text-emerald-700 font-bold">⭕ 해결</span>';
+                    } else if (status === 'skipped') {
+                        badgeHtml = '<span class="text-amber-700 font-bold">⏭️ 건너뜀</span>';
+                    } else {
+                        badgeHtml = '<span class="text-slate-400 font-bold">➖ 미해결</span>';
+                    }
+                }
+                return `
+                    <div class="bg-white rounded-xl p-2 border border-slate-200 text-xs flex flex-col justify-between result-record-card">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="font-jua text-slate-600">${idx + 1}R (${q.consonant})</span>
+                            ${badgeHtml}
+                        </div>
+                        <p class="result-record-words text-[11px] text-slate-500 truncate" title="${q.sortedWords.join(' · ')}">${q.sortedWords.join(' · ')}</p>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function restartQuiz() {
+            initQuiz();
+        }
+
+        function selectNextConsonant() {
+            if (selectedConsonant === 'ALL') {
+                setConsonant('ㄱ');
+            } else {
+                const idx = CONSONANTS.indexOf(selectedConsonant);
+                const nextIdx = (idx + 1) % CONSONANTS.length;
+                setConsonant(CONSONANTS[nextIdx]);
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            renderConsonantSelector();
+            buildActiveQuizList();
+            updateFilterStyles();
+            initQuiz();
+            setSettingsOpen(true, true);
+        });
+    </script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79","spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>
